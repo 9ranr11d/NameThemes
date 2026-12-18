@@ -72,16 +72,16 @@ namespace NameThemes
                 Dropdown(ls, "이 게임 테마 / Theme of this game", cur, id =>
                 {
                     comp.themeId = id == "none" ? "" : id;
-                    comp.convertedExisting = true; comp.convertedAnimals = true; // 테마를 바꿔도 자동 변환하지 않음. 변환은 아래 버튼으로만.
+                    comp.convertedExisting = true; comp.convertedAnimals = true; comp.convertedMechs = true; // 테마를 바꿔도 자동 변환하지 않음. 변환은 아래 버튼으로만.
                 });
                 var theme = comp.Theme;
                 if (theme != null)
                 {
                     Rect r = ls.GetRect(30f);
-                    if (Widgets.ButtonText(r.LeftPart(0.6f), "기존 사람·가축을 이 테마로 바꾸기 / Convert existing names"))
+                    if (Widgets.ButtonText(r.LeftPart(0.6f), "기존 사람·가축·메카를 이 테마로 바꾸기 / Convert existing names"))
                         comp.ConvertNow();
                     ls.Gap(6f);
-                    ls.Label("지금 있는 모든 사람(과 이름 있는 우리 가축)의 이름이 테마에 맞게 바뀝니다(이미 맞는 이름은 그대로). Converts everyone now (names already matching are kept).");
+                    ls.Label("지금 있는 모든 사람(과 이름 있는 우리 가축, 번호 이름인 우리 메카)의 이름이 테마에 맞게 바뀝니다(이미 맞는 이름은 그대로). Converts everyone now (names already matching are kept).");
                 }
             }
             ls.End();
@@ -93,6 +93,7 @@ namespace NameThemes
         public string themeId = "";
         public bool convertedExisting;
         public bool convertedAnimals; // 가축 이름 기능(나중에 추가)은 따로 한 번 변환
+        public bool convertedMechs;   // 메카 이름 기능(나중에 추가)도 따로 한 번
 
         // 새 게임: Scribe.mode 가 Inactive → 설정의 새 게임 기본 테마. 이 컴포넌트 없이 저장된 옛 세이브: LoadingVars 중 생성 → 꺼짐.
         public GameComponent_NameThemes(Game game)
@@ -112,6 +113,7 @@ namespace NameThemes
             Scribe_Values.Look(ref themeId, "themeId", "");
             Scribe_Values.Look(ref convertedExisting, "convertedExisting", false);
             Scribe_Values.Look(ref convertedAnimals, "convertedAnimals", false);
+            Scribe_Values.Look(ref convertedMechs, "convertedMechs", false);
             if (themeId == null) themeId = "";
         }
 
@@ -128,6 +130,12 @@ namespace NameThemes
                 catch (Exception e) { Log.Error("[NameThemes] 기존 가축 변환 실패: " + e); }
                 convertedAnimals = true;
             }
+            if (!convertedMechs)
+            {
+                try { NT.ConvertMechs(Theme, true); }
+                catch (Exception e) { Log.Error("[NameThemes] 기존 메카 변환 실패: " + e); }
+                convertedMechs = true;
+            }
         }
 
         public void ConvertNow()
@@ -138,7 +146,9 @@ namespace NameThemes
             catch (Exception e) { Log.Error("[NameThemes] 기존 사람 변환 실패: " + e); }
             try { NT.ConvertAnimals(theme, true); }
             catch (Exception e) { Log.Error("[NameThemes] 기존 가축 변환 실패: " + e); }
-            convertedExisting = true; convertedAnimals = true;
+            try { NT.ConvertMechs(theme, true); }
+            catch (Exception e) { Log.Error("[NameThemes] 기존 메카 변환 실패: " + e); }
+            convertedExisting = true; convertedAnimals = true; convertedMechs = true;
         }
     }
 
@@ -154,12 +164,17 @@ namespace NameThemes
         public List<string> animals = new List<string>(); // 가축 이름(선택, animals.txt)
         public HashSet<string> animalSet = new HashSet<string>();
 
-        public string RandomAnimalName()
+        public List<string> mechs = new List<string>(); // 메카 이름(선택, mechs.txt)
+
+        public string RandomAnimalName() => RandomSingle(animals);
+        public string RandomMechName() => RandomSingle(mechs);
+
+        static string RandomSingle(List<string> list)
         {
             string pick = null;
             for (int i = 0; i < 50; i++)
             {
-                pick = animals.RandomElement();
+                pick = list.RandomElement();
                 if (!new NameSingle(pick).UsedThisGame) return pick;
             }
             return pick;
@@ -265,6 +280,7 @@ namespace NameThemes
             foreach (var n in t.male.Concat(t.female).Concat(t.unisex)) t.firstSet.Add(n);
             t.animals = ReadLines(Path.Combine(d, "animals.txt"));
             foreach (var n in t.animals) t.animalSet.Add(n);
+            t.mechs = ReadLines(Path.Combine(d, "mechs.txt"));
             if (t.IsFull)
             {
                 foreach (var l in ReadLines(Path.Combine(d, "surnames.txt")))
@@ -366,6 +382,33 @@ namespace NameThemes
             catch (Exception e) { Log.Warning("[NameThemes] 로그 파일 쓰기 실패: " + e.Message); }
         }
 
+        // 우리 메카 중 바닐라 번호 이름("리프터 1")인 것만 바꾼다. 사용자가 직접 지은 이름은 그대로
+        public static void ConvertMechs(Theme theme, bool notify)
+        {
+            if (theme.mechs.Count == 0 || !ModsConfig.BiotechActive) return;
+            var all = PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead
+                .Where(p => p.RaceProps.IsMechanoid && p.Faction == Faction.OfPlayer && p.Name is NameSingle ns && ns.Numerical)
+                .Distinct().ToList();
+            if (all.Count == 0) return;
+            var log = new List<string>();
+            foreach (var p in all)
+            {
+                string pick = theme.RandomMechName();
+                log.Add(p.def.label + " " + ((NameSingle)p.Name).Name + " -> " + pick);
+                p.Name = new NameSingle(pick);
+            }
+            string msg = theme.label + " 테마로 메카 " + all.Count + "기 이름 바꿈";
+            Log.Message("[NameThemes] " + msg);
+            if (notify) Messages.Message(msg, MessageTypeDefOf.NeutralEvent);
+            try
+            {
+                var lines = new List<string> { "# " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + msg };
+                lines.AddRange(log);
+                File.AppendAllLines(Path.Combine(GenFilePaths.SaveDataFolderPath, "NameThemes_log.txt"), lines);
+            }
+            catch (Exception e) { Log.Warning("[NameThemes] 로그 파일 쓰기 실패: " + e.Message); }
+        }
+
         public static Theme ActiveTheme => Current.Game?.GetComponent<GameComponent_NameThemes>()?.Theme;
     }
 
@@ -432,7 +475,7 @@ namespace NameThemes
         }
     }
 
-    // 동물 이름: 길들일 때·유대·비비기 등 바닐라가 이름을 붙이는 순간 그대로, 이름만 테마 목록에서
+    // 동물·메카 이름: 길들일 때·유대·비비기 등 바닐라가 이름을 붙이는 순간 그대로, 이름만 테마 목록에서
     [HarmonyPatch(typeof(PawnBioAndNameGenerator), nameof(PawnBioAndNameGenerator.GeneratePawnName))]
     public static class Patch_GeneratePawnName_Animal
     {
@@ -440,11 +483,20 @@ namespace NameThemes
         {
             try
             {
-                if (pawn?.RaceProps == null || !pawn.RaceProps.Animal) return;
-                if (!(__result is NameSingle ns) || ns.Numerical) return;
+                if (pawn?.RaceProps == null || !(__result is NameSingle ns)) return;
                 var theme = NT.ActiveTheme;
-                if (theme == null || theme.animals.Count == 0) return;
-                __result = new NameSingle(theme.RandomAnimalName());
+                if (theme == null) return;
+                if (pawn.RaceProps.Animal)
+                {
+                    if (ns.Numerical || theme.animals.Count == 0) return;
+                    __result = new NameSingle(theme.RandomAnimalName());
+                }
+                // 메카: 바닐라는 우리 소속이 될 때 번호 이름(GenerateNecessaryName, NameStyle.Numeric)을 붙임 → 테마 이름으로
+                else if (ModsConfig.BiotechActive && pawn.RaceProps.IsMechanoid && pawn.Faction == Faction.OfPlayer)
+                {
+                    if (theme.mechs.Count == 0) return;
+                    __result = new NameSingle(theme.RandomMechName());
+                }
             }
             catch (Exception e) { Log.ErrorOnce("[NameThemes] 동물 이름 패치 오류: " + e, 0x4E54_0002); }
         }
