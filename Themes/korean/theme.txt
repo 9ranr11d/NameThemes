@@ -1,0 +1,4 @@
+label=한국식 이름
+mode=full
+babySurname=father
+surnameFirst=true

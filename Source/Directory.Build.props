@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../../NameThemes-work/obj/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

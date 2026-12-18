@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>Name Themes</name>
+  <author>9ranr11d</author>
+  <packageId>9ranr11d.namethemes</packageId>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <modDependencies>
+    <li>
+      <packageId>brrainz.harmony</packageId>
+      <displayName>Harmony</displayName>
+      <steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+    </li>
+  </modDependencies>
+  <loadAfter>
+    <li>brrainz.harmony</li>
+  </loadAfter>
+  <description>테마별 이름 자동 지정 모드. 새로 생기는 모든 사람(아기 포함)에게 고른 테마의 이름을 바로 붙여 줍니다. 기본 제공: 한국식 이름(성·이름 전부 교체, 아기는 아빠 성), 북유럽 신화(별명만 신화 인물 이름으로). 새 게임의 기본 테마와 현재 게임의 테마는 모드 설정에서 고르고, "기존 사람을 이 테마로 바꾸기" 버튼을 누를 때만 지금 있는 사람들이 한 번 바뀝니다. 옛 세이브는 건드리지 않습니다. 테마는 Themes 폴더에 폴더를 추가해 직접 만들 수 있습니다(theme.txt, male.txt, female.txt, unisex.txt, full 모드는 surnames.txt).
+
+Assigns names by theme. Every newly generated human (babies included) gets a name from the chosen theme. Built in: Korean names (replaces given name and surname; babies take the father's surname) and Norse mythology (nickname only). Pick the default theme for new games and the theme of the current game in the mod settings; existing people change only when you press "Convert existing people". Old saves are left untouched. Add your own themes as folders under Themes (theme.txt, male.txt, female.txt, unisex.txt, plus surnames.txt for full mode).</description>
+</ModMetaData>
